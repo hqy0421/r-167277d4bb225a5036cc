@@ -64,6 +64,74 @@ def read_conditions(value):
     return output
 
 
+VISIBILITY_STATES = ("visible", "hidden")
+
+
+def _visibility_event(item):
+    if isinstance(item, (list, tuple)) and len(item) == 2:
+        state, when = item
+    elif isinstance(item, dict):
+        state = item.get("state")
+        if state is None:
+            state = item.get("type", item.get("visibility"))
+        when = item.get("time")
+        if when is None:
+            when = item.get("at", item.get("timestamp"))
+    else:
+        raise ValueError("Invalid visibility event")
+    if state not in VISIBILITY_STATES:
+        raise ValueError("Invalid visibility event state")
+    return {"state": state, "time": instant(when, "visibility event time")}
+
+
+def read_visibility_record(value):
+    """Validate the full-window foreground evidence.
+
+    Returns None for deliveries that predate the visibility trace (legacy
+    records); the comparison layer then marks them unknown instead of accepting
+    the opening snapshot as proof for the whole operation.
+    """
+    if value is None:
+        return None
+    if isinstance(value, list):
+        events = [_visibility_event(item) for item in array_record(value, "visibility events", 256)]
+        initial = events[0]["state"] if events else "visible"
+        start = events[0]["time"] if events else 0
+        end = events[-1]["time"] if events else start
+        return {"initial": initial, "start": start, "end": end, "events": events}
+    obj = object_record(value, "visibility record")
+    initial = obj.get("initial", obj.get("initialState"))
+    if initial is None:
+        initial = obj.get("state", obj.get("visibility"))
+    if initial is not None and initial not in VISIBILITY_STATES:
+        raise ValueError("Invalid initial visibility state")
+    start = obj.get("start", obj.get("started"))
+    end = obj.get("end", obj.get("finished"))
+    events_value = obj.get("events")
+    if events_value is None:
+        events_value = obj.get("changes", obj.get("entries", obj.get("transitions")))
+    events = []
+    if events_value is not None:
+        events = [
+            _visibility_event(item)
+            for item in array_record(events_value, "visibility events", 256)
+        ]
+    for index, event in enumerate(events[1:], start=1):
+        if event["time"] < events[index - 1]["time"]:
+            raise ValueError("Visibility events out of order")
+    if start is None:
+        start = events[0]["time"] if events else 0
+    if end is None:
+        end = events[-1]["time"] if events else start
+    start = instant(start, "visibility start")
+    end = instant(end, "visibility end")
+    if end < start:
+        raise ValueError("Visibility window precedes the start")
+    if initial is None:
+        initial = events[0]["state"] if events else "visible"
+    return {"initial": initial, "start": start, "end": end, "events": events}
+
+
 def read_output(value):
     obj = object_record(value, "manifest result")
     output = {}

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from analysis.visibility import VISIBLE, visibility_assessment, visibility_view
+
 
 def intersect(start, end, lower, upper):
     return max(0.0, min(end, upper) - max(start, lower))
@@ -86,8 +88,12 @@ def exclusion(ticket, plan):
         return "different recipe"
     if payload["build"] != plan[ticket["arm"]] or payload["scene"] != plan["scene"]:
         return "different workload"
-    if payload["conditions"]["visibility"] != "visible":
-        return "page initially hidden"
+    # Release evidence only accepts samples proved foreground-visible across the
+    # whole measurement. A mid-window tab switch is excluded (and recollected);
+    # legacy records without the trace are marked unknown rather than accepted.
+    visibility = visibility_assessment(payload)
+    if visibility["status"] != VISIBLE:
+        return visibility["reason"]
     if not payload["timeline"]["supported"]:
         return "missing long task observer"
     return None
@@ -102,6 +108,7 @@ def describe_sample(ticket):
         payload = ticket["payload"]
         description.update({
             "condition": ConditionsKey.from_sample(payload).label(),
+            "visibility": visibility_view(payload),
             "metrics": measures(payload),
             "phases": phase_costs(payload),
             "output": payload["output"],

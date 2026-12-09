@@ -12,6 +12,13 @@ const word = {
     within: "Within budget",
     over: "Over budget",
     unmeasured: "Waiting for evidence",
+    visible: "Foreground visible",
+    interrupted: "Foreground lost mid-measurement",
+    hidden: "Started hidden",
+    unknown: "Visibility unknown",
+    "page initially hidden": "Page initially hidden",
+    "foreground lost during measurement": "Foreground lost during measurement",
+    "visibility evidence missing": "No full-window visibility record",
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -122,9 +129,33 @@ export function renderMetrics(target, metrics) {
     ));
 }
 
+function visibilityNote(observation) {
+    const view = observation.visibility;
+    if (!view) {
+        return null;
+    }
+    const box = node("div", "visibility-note");
+    box.append(pill(view.status));
+    if (view.losses && view.losses.length) {
+        const ranges = view.losses.map(loss =>
+            num(loss.offset_start, "ms", 1) + "–" + num(loss.offset_end, "ms", 1) + " after start",
+        ).join("; ");
+        box.append(node("small", null, "Lost foreground: " + ranges));
+    } else if (view.status === "unknown") {
+        box.append(node("small", null, "No record proving foreground state for the full window"));
+    } else if (view.status === "hidden") {
+        box.append(node("small", null, "Measurement began while the page was hidden"));
+    }
+    return box;
+}
+
 function omissionDetail(observation, omission, canWithdraw) {
     const detail = node("div", "stat");
     detail.append(pill(observation.status));
+    const visibility = visibilityNote(observation);
+    if (visibility) {
+        detail.append(visibility);
+    }
     if (omission && observation.status === "complete") {
         detail.append(node("small", null, omission));
     }

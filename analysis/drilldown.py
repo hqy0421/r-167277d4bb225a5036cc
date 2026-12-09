@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from analysis.observations import exclusion, intersect, measures
+from analysis.visibility import visibility_view
 from lab.catalog import build_for, scene_for
 from lab.policy import METRICS
 
@@ -124,5 +125,6 @@ def inspect_ticket(plan, ticket):
         "scene": scene_for(ticket["scene"]).document(),
         "build": build_for(ticket["build"]).document(),
         "outside_comparison": exclusion(ticket, plan),
+        "visibility": visibility_view(payload) if payload is not None else None,
         "measurement": operation_details(payload) if payload is not None else None,
     }

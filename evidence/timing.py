@@ -1,6 +1,6 @@
 from evidence.contract import (
     array_record, boolean, instant, object_record, read_conditions,
-    read_frames, read_navigation, read_output,
+    read_frames, read_navigation, read_output, read_visibility_record,
 )
 from lab.plan import bounded_text
 from lab.policy import whole
@@ -92,6 +92,7 @@ def read_sample(value, ticket):
         "scene": ticket["scene"],
         "build": ticket["build"],
         "conditions": read_conditions(obj.get("conditions")),
+        "visibility": read_visibility_record(obj.get("visibility")),
         "timeline": timeline,
         "frames": read_frames(obj.get("frames"), timeline["start"], timeline["end"]),
         "output": read_output(obj.get("output")),

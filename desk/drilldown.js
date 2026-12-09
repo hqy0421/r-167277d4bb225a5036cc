@@ -113,7 +113,7 @@ function environment(measurement) {
     const settingsList = [
         ["Browser", settings.agent],
         ["Display", settings.width + " × " + settings.height + " @ " + settings.dpr],
-        ["Initial visibility", settings.visibility],
+        ["Visibility at measurement open", label(settings.visibility)],
         ["Locale", settings.language + " · " + settings.zone],
         ["Memory estimate", num(settings.memory, "GB")],
         ["Network estimate", network.type + " · " + num(network.rtt, "ms") + " · " + num(network.downlink, "Mb/s")],
@@ -122,6 +122,38 @@ function environment(measurement) {
         settingsList.push(["Navigation", measurement.navigation.type]);
     }
     return properties("Recorded browser conditions", settingsList);
+}
+
+function visibilitySection(view) {
+    const panel = section("Foreground visibility during measurement");
+    if (!view) {
+        panel.append(node("p", "subtle", "No visibility record was delivered with this sample."));
+        return panel;
+    }
+    const head = node("div", "stat");
+    head.append(pill(view.status));
+    head.append(node("small", null,
+        view.reason || "The tab stayed foreground-visible for the entire measurement window."));
+    panel.append(head);
+    if (view.losses && view.losses.length) {
+        const rows = view.losses.map(loss => [
+            num(loss.offset_start, "ms", 1),
+            num(loss.offset_end, "ms", 1),
+            num(loss.duration, "ms", 1),
+            num(loss.start, "ms", 1) + "–" + num(loss.end, "ms", 1),
+        ]);
+        panel.append(table(
+            ["Lost after start", "Returned after start", "Loss duration", "Measurement clock range"],
+            rows,
+        ));
+    } else if (view.status === "unknown") {
+        panel.append(node("p", "subtle",
+            "This legacy observation has no visibility trace covering the full window, so it is marked unknown and cannot support a release decision."));
+    } else if (view.status === "hidden") {
+        panel.append(node("p", "subtle",
+            "The measurement started while the page was hidden; the opening snapshot alone does not make this sample comparable."));
+    }
+    return panel;
 }
 
 function resultSummary(output, recipe) {
@@ -153,6 +185,7 @@ export function renderSample(target, details) {
     }
     target.append(
         measurements(measurement.metrics),
+        visibilitySection(details.visibility),
         stages(measurement),
         longTasks(measurement),
         transfers(measurement.resources),

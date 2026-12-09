@@ -2,7 +2,8 @@ import time
 from collections import Counter
 
 from analysis.comparison import evaluate, inspect_costs
-from analysis.observations import describe_sample
+from analysis.observations import describe_sample, exclusion
+from analysis.visibility import archive_visibility_entry
 from lab.plan import ARMS, make_plan, utc_now
 from release.channels import channel_head
 from release.collection import collection_plan, expire_tickets
@@ -71,12 +72,23 @@ def archive_evidence(store, experiment):
                 break
             events.extend(page)
             cursor = page[-1]["seq"]
+        assessment = evaluate(plan, tickets)
+        # Every ticket gets a foreground-visibility ledger row. Excluded
+        # observations keep their evidence: the approximate lost-foreground
+        # ranges and the exclusion reason are written into the download.
+        visibility = [
+            archive_visibility_entry(ticket, exclusion(ticket, plan))
+            for ticket in tickets
+        ]
+        for ticket, entry in zip(tickets, visibility):
+            ticket["visibility_review"] = entry
         return {
             "schema": 1,
             "exported": utc_now(),
             "plan": plan,
             "tickets": tickets,
             "events": events,
-            "assessment": evaluate(plan, tickets),
+            "visibility": visibility,
+            "assessment": assessment,
             "costs": inspect_costs(plan, tickets),
         }

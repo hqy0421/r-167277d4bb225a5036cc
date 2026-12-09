@@ -1,5 +1,6 @@
 import { frameBoundary, navigationRecord, readConditions } from "./conditions.js";
 import { ActivityWindow } from "./timeline.js";
+import { VisibilityWatch, hiddenIntervals } from "./visibility.js";
 import { consignmentBatch } from "/assets/specimen/cargo.js";
 import { presentManifest } from "/assets/specimen/render.js";
 
@@ -38,9 +39,13 @@ async function deliver(ticket, payload) {
 async function measureScene(config) {
     const conditions = readConditions();
     const windowRecord = new ActivityWindow();
+    const visibilityWatch = new VisibilityWatch();
     const target = document.getElementById("manifest");
     const recipe = config.recipe;
+    // Arm the foreground log at the same instant the operation window opens;
+    // the operation is only comparable if the tab stays visible throughout.
     windowRecord.open();
+    visibilityWatch.open(windowRecord.start);
     const engine = await buildLoaders[config.build]();
     windowRecord.mark("module-ready");
     const batch = consignmentBatch(recipe.size, recipe.seed);
@@ -51,9 +56,14 @@ async function measureScene(config) {
     windowRecord.mark("committed");
     const frames = await frameBoundary();
     const timeline = await windowRecord.finish();
+    const visibility = visibilityWatch.finish(timeline.end);
+    visibility.losses = hiddenIntervals(
+        visibility.events, timeline.start, timeline.end, visibility.initial,
+    );
     return {
         conditions,
         timeline,
+        visibility,
         frames,
         output,
         navigation: navigationRecord(),
@@ -83,7 +93,11 @@ async function openManifest() {
     try {
         const payload = await measureScene(config);
         await deliver(ticket, { state: "complete", payload });
-        status.textContent = "Sample recorded";
+        const lost = payload.visibility?.losses?.length || 0;
+        status.textContent = lost
+            ? "Sample recorded with " + lost + " foreground loss interval"
+                + (lost === 1 ? "" : "s") + "; it is excluded from release and must be recollected."
+            : "Sample recorded";
     } catch (error) {
         await deliver(ticket, { state: "failed", message: String(error) });
         throw error;

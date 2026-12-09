@@ -240,17 +240,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     background: #ebeee6;
     color: var(--ink);
 }
-.pill.eligible, .pill.within, .pill.complete {
+.pill.eligible, .pill.within, .pill.complete, .pill.visible {
     color: var(--green);
     background: var(--green-light);
 }
-.pill.insufficient, .pill.leased, .pill.unmeasured {
+.pill.insufficient, .pill.leased, .pill.unmeasured, .pill.unknown {
     color: var(--amber);
     background: var(--amber-light);
 }
-.pill.regression, .pill.failed, .pill.timeout, .pill.over {
+.pill.regression, .pill.failed, .pill.timeout, .pill.over,
+.pill.interrupted, .pill.hidden {
     color: var(--red);
     background: var(--red-light);
+}
+.visibility-note {
+    display: grid;
+    gap: 3px;
+}
+.visibility-note small {
+    line-height: 1.28;
 }
 .decision .pill {
     background: var(--paper);
